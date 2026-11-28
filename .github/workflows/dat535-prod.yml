@@ -76,6 +76,7 @@ jobs:
           python "$GITHUB_WORKSPACE/run_pipeline.py" "$STAGE_TO_RUN"
 
       - name: Profile thresholds
+        id: profiling
         if: ${{ (inputs.stage || 'all') == 'all' && inputs.run_profiling }}
         run: |
           source ~/spark-env/bin/activate
@@ -88,12 +89,14 @@ jobs:
           python "$GITHUB_WORKSPACE/tools/derive_limits.py"
 
       - name: Run performance experiments
+        id: benchmarks
         if: ${{ (inputs.stage || 'all') == 'all' && inputs.run_benchmarks }}
         run: |
           source ~/spark-env/bin/activate
           python "$GITHUB_WORKSPACE/tools/explain_plans.py"
 
       - name: Run results notebook
+        id: notebook
         if: ${{ (inputs.stage || 'all') == 'all' && (github.event_name == 'push' || inputs.run_notebook) }}
         run: |
           source ~/spark-env/bin/activate
@@ -109,14 +112,16 @@ jobs:
         with:
           name: prod-outputs-${{ github.run_number }}
           path: |
-            ${{ env.DAT535_OUTPUT_DIR }}/logs/
+            ${{ env.DAT535_OUTPUT_DIR }}/logs/*.json
             ${{ env.DAT535_OUTPUT_DIR }}/bronze/manifests/
             ${{ env.DAT535_OUTPUT_DIR }}/silver/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/silver/runs/*/quality_report.json
             ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
             ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
-            ${{ env.DAT535_OUTPUT_DIR }}/notebooks/results.ipynb
+            ${{ steps.profiling.outcome == 'success' && format('{0}/logs/performance/threshold_profile.json', env.DAT535_OUTPUT_DIR) || '' }}
+            ${{ steps.benchmarks.outcome == 'success' && format('{0}/logs/performance/query_summary.json', env.DAT535_OUTPUT_DIR) || '' }}
+            ${{ steps.notebook.outcome == 'success' && format('{0}/notebooks/results.ipynb', env.DAT535_OUTPUT_DIR) || '' }}
           retention-days: 30
           if-no-files-found: ignore
 

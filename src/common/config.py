@@ -114,11 +114,12 @@ def validate():
     check("DAT535_KEEP_RUNS", whole_number(0), "a whole number, 0 or more")
     check("DAT535_BATCH_MONTHS", whole_number(1), "a positive integer")
     check("DAT535_SHUFFLE_PARTITIONS", whole_number(1), "a positive integer")
-    check(
-        "DAT535_DRIVER_MEMORY",
-        lambda v: re.fullmatch(r"[1-9]\d*[mMgG]", v),
-        "a size like 2g or 512m",
-    )
+    for name in ("DAT535_DRIVER_MEMORY", "DAT535_EXECUTOR_MEMORY"):
+        check(
+            name,
+            lambda v: re.fullmatch(r"[1-9]\d*[mMgG]", v),
+            "a size like 2g or 512m",
+        )
     check(
         "DAT535_SPARK_MASTER",
         lambda v: re.fullmatch(r"local(\[(\*|[1-9]\d*)\])?|spark://\S+", v),

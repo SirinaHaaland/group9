@@ -180,6 +180,7 @@ def test_settings_validation(monkeypatch):
         "DAT535_YEARS",
         "DAT535_DRIVER_MEMORY",
         "DAT535_SPARK_MASTER",
+        "DAT535_EXECUTOR_MEMORY",
         "DAT535_FULL_REFRESH",
         "DAT535_SHUFFLE_PARTITIONS",
     ):
@@ -193,6 +194,7 @@ def test_settings_validation(monkeypatch):
         "DAT535_DRIVER_MEMORY": "2g",
         "DAT535_SPARK_MASTER": "local[4]",
         "DAT535_FULL_REFRESH": "1",
+        "DAT535_EXECUTOR_MEMORY": "2g",
     }
     for name, value in good.items():
         monkeypatch.setenv(name, value)
@@ -208,6 +210,7 @@ def test_settings_validation(monkeypatch):
         "DAT535_DRIVER_MEMORY": "2",
         "DAT535_SPARK_MASTER": "local[four]",
         "DAT535_FULL_REFRESH": "on",
+        "DAT535_EXECUTOR_MEMORY": "abc",
     }
     for name, value in bad.items():
         monkeypatch.setenv(name, value)
@@ -225,3 +228,21 @@ def test_invalid_year_list(monkeypatch, years):
     monkeypatch.setenv("DAT535_YEARS", years)
     with pytest.raises(ValueError, match="DAT535_YEARS"):
         config.validate()
+
+
+def test_has_parquet_files(tmp_path):
+    from common.publish import has_parquet_files
+
+    assert not has_parquet_files(tmp_path / "missing")
+    assert not has_parquet_files(tmp_path)
+
+    parquet = tmp_path / "part-00000.parquet"
+    parquet.touch()
+
+    assert not has_parquet_files(tmp_path)
+
+    parquet.write_bytes(b"test data")
+    assert has_parquet_files(tmp_path)
+
+    (tmp_path / "part-00001.parquet").touch()
+    assert not has_parquet_files(tmp_path)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-
 import argparse
 import json
 import logging
+import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from bronze import ingest
 from common import config
-from common.publish import pipeline_lock
+from common.publish import code_version, pipeline_lock
 from gold import aggregate
 from silver import clean
 from silver.airports import add_airport_overrides, prepare_airports
@@ -150,13 +150,32 @@ def write_run_log(results, total, alerts=(), settings=None):
         name: {k: v for k, v in r.items() if k in ("status", "error", "elapsed_time", "up_to_date")}
         for name, r in results.items()
     }
+
+    silver = results.get("silver", {})
+    if silver.get("status") == "success":
+        stages["silver"]["run_id"] = silver["report"]["silver_run_id"]
+
+    gold = results.get("gold", {})
+    if gold.get("status") == "success":
+        stages["gold"]["run_id"] = gold["run_id"]
+        stages["gold"]["silver_run_id"] = gold["silver_run_id"]
+
     log = {
         "finished_utc": stamp,
         "total_time": total,
+        "code_version": code_version(),
+        "github": {
+            "run_id": os.getenv("GITHUB_RUN_ID"),
+            "run_attempt": os.getenv("GITHUB_RUN_ATTEMPT"),
+            "workflow": os.getenv("GITHUB_WORKFLOW"),
+            "branch": os.getenv("GITHUB_REF_NAME"),
+            "event": os.getenv("GITHUB_EVENT_NAME"),
+        },
         "settings": settings or {},
         "stages": stages,
         "alerts": list(alerts),
     }
+
     (folder / f"pipeline_{stamp}.json").write_text(json.dumps(log, indent=2))
     (folder / "last_run.json").write_text(json.dumps(log, indent=2))
 

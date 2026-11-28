@@ -13,6 +13,7 @@ from common.publish import (
     code_version,
     current_run,
     fingerprint,
+    has_parquet_files,
     link_tree,
     prune_runs,
     publish_run,
@@ -64,7 +65,7 @@ def bronze_periods(bronze, dataset="flights"):
         if manifest.get("status") != "SUCCESS":
             continue
         period = f"{manifest['year']}-{manifest['month']:02d}"
-        if not (bronze / dataset / f"period={period}").is_dir():
+        if not has_parquet_files(bronze / dataset / f"period={period}"):
             raise RuntimeError(f"Bronze manifest without data: {path.name}")
         periods[period] = manifest
 
@@ -82,17 +83,22 @@ def partition_dir(run_dir, period, table="flights"):
 def plan_partitions(manifests, previous, previous_run, weather_manifests=None):
     process, reuse = [], []
 
-    # Reuse a month only when its flight and weather inputs match the published run.
+    # Reuse a month only when its inputs match and its data is present.
     for period, manifest in manifests.items():
         old = (previous or {}).get(period)
         weather = (weather_manifests or {}).get(period, {}).get("checksum_sha256")
+
         unchanged = (
-            old is not None
+            previous_run is not None
+            and old is not None
             and old["source_checksum"] == manifest["checksum_sha256"]
             and old.get("weather_checksum") == weather
-            and partition_dir(previous_run, period).is_dir()
-            and (weather is None or partition_dir(previous_run, period, "weather").is_dir())
+            and has_parquet_files(partition_dir(previous_run, period))
+            and (
+                weather is None or has_parquet_files(partition_dir(previous_run, period, "weather"))
+            )
         )
+
         if unchanged:
             reuse.append(period)
         else:
@@ -409,6 +415,12 @@ def run(data_dir=None):
     reusable = bool(previous) and previous.get("fingerprint") == code_fingerprint
     previous_parts = previous.get("partitions", {}) if reusable else {}
     previous_run = current_run(silver) if reusable else None
+    if previous_run is not None and not all(
+        has_parquet_files(previous_run / table) for table in ("airports", "rejected")
+    ):
+        logger.warning("Incomplete Silver run: rebuilding all periods")
+        previous_parts = {}
+        previous_run = None
 
     to_process, to_reuse = plan_partitions(
         manifests, previous_parts, previous_run, weather_manifests

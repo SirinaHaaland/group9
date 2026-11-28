@@ -37,18 +37,29 @@ jobs:
         echo "=== Starting Data Pipeline Execution ==="
         python "$GITHUB_WORKSPACE/run_pipeline.py" all
 
+    - name: Run results notebook
+      id: notebook
+      run: |
+        source ~/spark-env/bin/activate
+        cd "$GITHUB_WORKSPACE/notebooks"
+        jupyter nbconvert --to notebook --execute \
+          --ExecutePreprocessor.timeout=900 \
+          --output-dir "$DAT535_OUTPUT_DIR/notebooks" \
+          results.ipynb
+
     - name: Upload artifacts
       if: always()
       uses: actions/upload-artifact@v7
       with:
         name: scheduled-outputs-${{ github.run_number }}
         path: |
-          ${{ env.DAT535_OUTPUT_DIR }}/logs/
+          ${{ env.DAT535_OUTPUT_DIR }}/logs/*.json
           ${{ env.DAT535_OUTPUT_DIR }}/bronze/manifests/
           ${{ env.DAT535_OUTPUT_DIR }}/silver/_READY.json
           ${{ env.DAT535_OUTPUT_DIR }}/silver/runs/*/quality_report.json
           ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
           ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
           ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
+          ${{ steps.notebook.outcome == 'success' && format('{0}/notebooks/results.ipynb', env.DAT535_OUTPUT_DIR) || '' }}
         retention-days: 30
         if-no-files-found: ignore

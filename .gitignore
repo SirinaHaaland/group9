@@ -1,6 +1,8 @@
 venv/
+.venv/
 __pycache__/
 data/
+old/
 .pytest_cache/
 .ruff_cache/
 spark-warehouse/

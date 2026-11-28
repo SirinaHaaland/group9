@@ -28,6 +28,11 @@ def read_json(path):
     return json.loads(path.read_text()) if path.is_file() else None
 
 
+def has_parquet_files(folder):
+    files = list(Path(folder).glob("*.parquet"))
+    return bool(files) and all(path.is_file() and path.stat().st_size > 0 for path in files)
+
+
 def read_ready(layer_dir):
     return read_json(Path(layer_dir) / "_READY.json")
 

@@ -185,6 +185,14 @@ def test_failed_silver_keeps_old_runs(pipeline, monkeypatch):
     gold_ready = read_pointer(out / "gold")
     assert gold_ready["silver_run_id"] == silver_ready["run_id"]
 
+    log = json.loads((out / "logs" / "last_run.json").read_text())
+
+    assert log["stages"]["silver"]["run_id"] == silver_ready["run_id"]
+    assert log["stages"]["gold"]["run_id"] == gold_ready["run_id"]
+    assert log["stages"]["gold"]["silver_run_id"] == silver_ready["run_id"]
+    assert log["code_version"]
+    assert "github" in log
+
     report = silver_report(out)
     assert report["quality_gate"]["status"] == "PASS"
     assert report["accepted_records"] == 3

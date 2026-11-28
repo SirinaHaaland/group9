@@ -55,6 +55,7 @@ jobs:
           python $GITHUB_WORKSPACE/run_pipeline.py all
 
       - name: Run performance experiments
+        id: benchmarks
         if: ${{ github.event_name == 'push' || inputs.run_benchmarks }}
         run: |
           source ~/spark-env/bin/activate
@@ -66,12 +67,13 @@ jobs:
         with:
           name: dev-outputs-${{ github.run_number }}
           path: |
-            ${{ env.DAT535_OUTPUT_DIR }}/logs/
+            ${{ env.DAT535_OUTPUT_DIR }}/logs/*.json
             ${{ env.DAT535_OUTPUT_DIR }}/bronze/manifests/
             ${{ env.DAT535_OUTPUT_DIR }}/silver/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/silver/runs/*/quality_report.json
             ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
             ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
+            ${{ steps.benchmarks.outcome == 'success' && format('{0}/logs/performance/query_summary.json', env.DAT535_OUTPUT_DIR) || '' }}
           retention-days: 7
           if-no-files-found: ignore
