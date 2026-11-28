@@ -14,6 +14,7 @@ from silver.quality import (
     WRITTEN_METRICS,
     bronze_null_counts,
     column_quality,
+    enrichment_details,
     quality_gate,
     save_history,
     silver_null_counts,
@@ -280,3 +281,42 @@ def test_repository_limits():
     from silver import quality
 
     quality.require_limits()
+
+
+def test_unmatched_airport_percentage():
+    report = gate_report(
+        accepted_records=100,
+        unmatched_origin_records=100,
+        unmatched_destination_records=100,
+    )
+
+    result = quality_gate(report, GATE_LIMITS)
+
+    assert result["measures"]["unmatched_airport_pct"] == 100.0
+
+
+def test_enrichment_details(spark):
+    flights = spark.createDataFrame(
+        [
+            (2026, 8, "ATL", "DJT", "Atlanta", None, "fair", None),
+            (2026, 8, "DJT", "ATL", None, "Atlanta", None, "fair"),
+            (2026, 8, "JFK", "ATL", "New York", "Atlanta", None, "fair"),
+            (2026, 8, "JFK", "ATL", "New York", "Atlanta", None, "fair"),
+            (2026, 9, "ATL", "JFK", "Atlanta", "New York", "fair", "fair"),
+        ],
+        "year int, month int, origin string, destination string, "
+        "origin_airport_name string, destination_airport_name string, "
+        "origin_weather string, destination_weather string",
+    )
+
+    details = enrichment_details(flights)
+
+    assert set(details) == {"2026-08"}
+    assert [
+        (row["airport"], row["role"], row["unmatched"], row["missing_weather"])
+        for row in details["2026-08"]
+    ] == [
+        ("DJT", "destination", 1, 1),
+        ("DJT", "origin", 1, 1),
+        ("JFK", "origin", 0, 2),
+    ]

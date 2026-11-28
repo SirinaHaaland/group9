@@ -154,7 +154,7 @@ def quality_gate(report, limits):
         "rejected_pct": percent(report["rejected_records"], report["source_records"]),
         "unmatched_airport_pct": percent(
             report["unmatched_origin_records"] + report["unmatched_destination_records"],
-            report["accepted_records"],
+            2 * report["accepted_records"],
         ),
         "time_mismatch_pct": percent(
             report["scheduled_arrival_mismatches"]
@@ -238,8 +238,8 @@ def quality_warnings(partitions, processed, evidence=None):
         if lowest is not None and measures["time_check_coverage_pct"] < lowest:
             warnings.append(
                 f"{period}: time_check_coverage_pct is "
-                f"{measures['time_check_coverage_pct']:.4f}, below historical "
-                f"minimum ({lowest:.4f})"
+                f"{measures['time_check_coverage_pct']:.6f}, below historical "
+                f"minimum ({lowest:.6f})"
             )
 
         rows = evidence.get("rows_pct_of_median", {})
@@ -305,6 +305,47 @@ def check_quality(partitions, processed, reused):
     gate["status"] = "FAIL" if gate["failures"] else "PASS"
 
     return totals, gate
+
+
+def enrichment_details(flights):
+    ends = [
+        flights.select(
+            "year",
+            "month",
+            F.col(role).alias("airport"),
+            F.lit(role).alias("role"),
+            F.col(f"{role}_airport_name").isNull().alias("unmatched"),
+            F.col(f"{role}_weather").isNull().alias("missing_weather"),
+        )
+        for role in ("origin", "destination")
+    ]
+
+    rows = (
+        ends[0]
+        .unionByName(ends[1])
+        .filter(F.col("unmatched") | F.col("missing_weather"))
+        .groupBy("year", "month", "airport", "role")
+        .agg(
+            F.sum(F.col("unmatched").cast("int")).alias("unmatched"),
+            F.sum(F.col("missing_weather").cast("int")).alias("missing_weather"),
+        )
+        .orderBy("year", "month", "airport", "role")
+        .collect()
+    )
+
+    details = {}
+    for row in rows:
+        period = f"{row['year']}-{row['month']:02d}"
+        details.setdefault(period, []).append(
+            {
+                "airport": row["airport"],
+                "role": row["role"],
+                "unmatched": row["unmatched"],
+                "missing_weather": row["missing_weather"],
+            }
+        )
+
+    return details
 
 
 def silver_metrics(flights):

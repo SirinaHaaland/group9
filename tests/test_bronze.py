@@ -520,20 +520,15 @@ def test_previous_year_just_after_new_year(tmp_path):
 
 
 def test_weather_download_failure(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
-    stations = [{"iata": "JFK", "weather_station": "JFK"}]
-    lookup = SimpleNamespace(select=lambda *columns: SimpleNamespace(collect=lambda: stations))
-    spark = SimpleNamespace(read=SimpleNamespace(parquet=lambda path: None))
-
-    monkeypatch.setattr(download, "airports_in_flights", lambda *args: {"JFK"})
-    monkeypatch.setattr(download, "download", lambda url, target, looks_right=None: False)
-    monkeypatch.setattr(download.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(download, "download", lambda *args, **kwargs: False)
 
     with pytest.raises(RuntimeError, match="2025-03"):
-        download.download_weather(
-            spark, tmp_path, tmp_path / "bronze", [(2025, 3)], lambda spark, airports: lookup
-        )
+        download.download_weather(tmp_path / "weather.csv", 2025, 3, ["JFK"])
+
+
+def test_weather_download_without_stations(tmp_path):
+    with pytest.raises(ValueError, match="No weather stations"):
+        download.download_weather(tmp_path / "weather.csv", 2025, 3, [])
 
 
 def test_conflicting_bronze_manifests(tmp_path):

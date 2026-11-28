@@ -157,6 +157,17 @@ def test_alerts():
     assert {a["level"] for a in found} == {"warning"}
     assert "ZZ" in found[2]["message"]
 
+    weather_revision = {
+        "bronze": {
+            "status": "success",
+            "receipts": {2025: {"weather_revised_months": [2]}},
+        },
+    }
+
+    alerts = collect_alerts(weather_revision)
+    assert len(alerts) == 1
+    assert "revised weather files" in alerts[0]["message"]
+
     failed = {
         "silver": {"status": "failed", "error": "Silver quality gate failed"},
         "gold": {"status": "skipped"},

@@ -289,6 +289,7 @@ def test_incremental_runs(pipeline):
 
     assert first["missing_origin_weather"] == 0 and first["missing_destination_weather"] == 0
     assert first["partitions"]["2025-01"]["weather"]["airports"] == 2
+    assert first["partitions"]["2025-01"]["enrichment_details"] == []
 
     results = run_pipeline.run_stages(stages)
     assert results["silver"]["up_to_date"] and results["gold"]["up_to_date"]
@@ -307,6 +308,7 @@ def test_incremental_runs(pipeline):
     assert second["source_records"] == 7
     assert second["duplicates_removed"] == 1
     assert second["partitions"]["2025-01"]["source_run"] == first["silver_run_id"]
+    assert second["partitions"]["2025-01"]["enrichment_details"] == []
     assert second["partitions"]["2025-02"]["source_run"] == second["silver_run_id"]
 
     january = (
@@ -347,7 +349,9 @@ def test_incremental_runs(pipeline):
     assert third_gold["source_metrics"]["total_flights"] == 6
 
     write_weather(raw, 2, temperature="14.00")
-    run_pipeline.run_stages(stages)
+    results = run_pipeline.run_stages(stages)
+
+    assert results["bronze"]["receipts"][2025]["weather_revised_months"] == [2]
 
     weather_manifest = json.loads(
         (out / "bronze" / "manifests" / "weather_2025_02.json").read_text()
@@ -443,3 +447,29 @@ def test_weather_station_lookup(pipeline, monkeypatch):
     assert len(requested) == 1
     assert "station=JFK" in requested[0] and "station=LAX" in requested[0]
     assert (out / "bronze" / "manifests" / "weather_2025_01.json").is_file()
+
+
+def test_unknown_airport_blocks_weather_download(pipeline, monkeypatch):
+    raw, _ = pipeline
+    write_raw(raw, flights=in_month(1, Origin="ZZZ"))
+
+    weather_file = raw / "weather" / "2025" / "weather_2025_1.csv"
+    weather_file.unlink()
+
+    monkeypatch.setenv("DAT535_YEARS", "2025")
+
+    def fake_download(url, target, looks_right=None):
+        if target.exists():
+            return True
+        if target.suffix == ".zip":
+            return False
+        pytest.fail("Weather download must not run for unknown airports")
+
+    monkeypatch.setattr(download, "download", fake_download)
+
+    result = run_pipeline.run_stages(["bronze"])["bronze"]
+
+    assert result["status"] == "failed"
+    assert "ZZZ" in result["error"]
+    assert "Missing airport references" in result["error"]
+    assert not weather_file.exists()
