@@ -5,29 +5,37 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
-      lab:
+      stage:
         description: Stage to run
         required: true
         default: all
         type: choice
         options: [all, bronze, silver, gold]
+      full_refresh:
+        description: Rebuild every month
+        type: boolean
+        default: false
 
-# one run at a time per output folder (dev / prod)
 concurrency:
-  group: dat535-prod
+  group: dat535
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   deploy-prod:
+    if: github.ref == 'refs/heads/main'
     name: Deploy to Production
     runs-on: self-hosted
     environment: main
     env:
-      DAT535_ENV: prod
       PYTHONUNBUFFERED: "1"
-      DAT535_OUTPUT_DIR: /tmp/spark-lab-data/prod
-      DAT535_RAW_DIR: /tmp/spark-lab-data/raw
-      DAT535_YEARS: "2025"
+      DAT535_OUTPUT_DIR: /home/ubuntu/spark-lab-data/project/prod
+      DAT535_RAW_DIR: /home/ubuntu/spark-lab-data/project/raw
+      DAT535_YEARS: "2023,2024,2025"
+      DAT535_FULL_REFRESH: ${{ github.event.inputs.full_refresh == 'true' && '1' || '' }}
+      DAT535_SPARK_MASTER: spark://10.0.9.235:7077
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-8-openjdk-amd64
 
@@ -35,21 +43,46 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Run Production Pipeline
+      - name: Test
         run: |
           source ~/spark-env/bin/activate
-          
-          STAGE="${{ github.event.inputs.lab || 'all' }}"
-          echo "=== Running Production Pipeline ($STAGE) ==="
-          python $GITHUB_WORKSPACE/run_pipeline.py $STAGE
+          pip install --quiet pytest
+          DAT535_SPARK_MASTER=local[2] python -m pytest -q
+
+      - name: Run Production Pipeline
+        env:
+          STAGE_TO_RUN: ${{ inputs.stage || 'all' }}
+        run: |
+          source ~/spark-env/bin/activate
+          echo "=== Running Production Pipeline ($STAGE_TO_RUN) ==="
+          python "$GITHUB_WORKSPACE/run_pipeline.py" "$STAGE_TO_RUN"
+
+      - name: Profile thresholds
+        if: ${{ (inputs.stage || 'all') == 'all' }}
+        run: |
+          source ~/spark-env/bin/activate
+          python "$GITHUB_WORKSPACE/tools/profile_thresholds.py"
+
+      - name: Compare quality limits
+        if: ${{ (inputs.stage || 'all') == 'all' }}
+        run: |
+          source ~/spark-env/bin/activate
+          python "$GITHUB_WORKSPACE/tools/derive_limits.py"
+
+      - name: Run performance experiments
+        if: ${{ (inputs.stage || 'all') == 'all' }}
+        run: |
+          source ~/spark-env/bin/activate
+          python "$GITHUB_WORKSPACE/tools/explain_plans.py"
 
       - name: Run results notebook
+        if: ${{ (inputs.stage || 'all') == 'all' }}
         run: |
           source ~/spark-env/bin/activate
-          cd $GITHUB_WORKSPACE/notebooks
+          cd "$GITHUB_WORKSPACE/notebooks"
           jupyter nbconvert --to notebook --execute \
             --ExecutePreprocessor.timeout=900 \
-            --output-dir $DAT535_OUTPUT_DIR/notebooks \
+            --output-dir "$DAT535_OUTPUT_DIR/notebooks" \
             results.ipynb
 
       - name: Upload Production artifacts
@@ -58,13 +91,14 @@ jobs:
         with:
           name: prod-outputs-${{ github.run_number }}
           path: |
-            /tmp/spark-lab-data/prod/logs/
-            /tmp/spark-lab-data/prod/bronze/manifests/
-            /tmp/spark-lab-data/prod/silver/_READY.json
-            /tmp/spark-lab-data/prod/silver/runs/*/quality_report.json
-            /tmp/spark-lab-data/prod/silver/quality_history.jsonl
-            /tmp/spark-lab-data/prod/gold/_READY.json
-            /tmp/spark-lab-data/prod/notebooks/results.ipynb
+            ${{ env.DAT535_OUTPUT_DIR }}/logs/
+            ${{ env.DAT535_OUTPUT_DIR }}/bronze/manifests/
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/_READY.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/runs/*/quality_report.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
+            ${{ env.DAT535_OUTPUT_DIR }}/notebooks/results.ipynb
           retention-days: 30
           if-no-files-found: ignore
 
@@ -74,6 +108,6 @@ jobs:
           echo "| Key | Value |" >> $GITHUB_STEP_SUMMARY
           echo "|-----|-------|" >> $GITHUB_STEP_SUMMARY
           echo "| Run # | ${{ github.run_number }} |" >> $GITHUB_STEP_SUMMARY
-          echo "| Stages | ${{ github.event.inputs.lab || 'all' }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Stages | ${{ inputs.stage || 'all' }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Triggered by | ${{ github.actor }} |" >> $GITHUB_STEP_SUMMARY
           echo "| Branch | ${{ github.ref_name }} |" >> $GITHUB_STEP_SUMMARY
