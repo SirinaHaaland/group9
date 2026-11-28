@@ -5,22 +5,24 @@ on:
     branches: [dev]
   workflow_dispatch:
 
-# one run at a time per output folder (dev / prod)
 concurrency:
-  group: dat535-dev
+  group: dat535
   cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   run-dev:
+    if: github.ref == 'refs/heads/dev'
     name: Run Dev Pipeline
     runs-on: self-hosted
     environment: dev
     env:
-      DAT535_ENV: dev
-      PYTHONUNBUFFERED: "1"
-      DAT535_OUTPUT_DIR: /tmp/spark-lab-data/dev
-      DAT535_RAW_DIR: /tmp/spark-lab-data/raw
+      DAT535_OUTPUT_DIR: /home/ubuntu/spark-lab-data/project/dev
+      DAT535_RAW_DIR: /home/ubuntu/spark-lab-data/project/raw
       DAT535_YEARS: "2025"
+      DAT535_SPARK_MASTER: spark://10.0.9.235:7077
       SPARK_HOME: /opt/spark
       JAVA_HOME: /usr/lib/jvm/java-8-openjdk-amd64
 
@@ -31,15 +33,20 @@ jobs:
       - name: Test
         run: |
           source ~/spark-env/bin/activate
-          pip install --quiet pytest
-          python -m pytest -q
+          pip install --quiet pytest ruff
+          ruff format --check .
+          ruff check .
+          DAT535_SPARK_MASTER=local[2] python -m pytest -q
 
       - name: Run Bronze -> Silver -> Gold
         run: |
           source ~/spark-env/bin/activate
-          
-          echo "=== Running Dev Pipeline ==="
           python $GITHUB_WORKSPACE/run_pipeline.py all
+
+      - name: Run performance experiments
+        run: |
+          source ~/spark-env/bin/activate
+          python "$GITHUB_WORKSPACE/tools/explain_plans.py"
 
       - name: Upload Dev artifacts
         if: always()
@@ -47,11 +54,12 @@ jobs:
         with:
           name: dev-outputs-${{ github.run_number }}
           path: |
-            /tmp/spark-lab-data/dev/logs/
-            /tmp/spark-lab-data/dev/bronze/manifests/
-            /tmp/spark-lab-data/dev/silver/_READY.json
-            /tmp/spark-lab-data/dev/silver/runs/*/quality_report.json
-            /tmp/spark-lab-data/dev/silver/quality_history.jsonl
-            /tmp/spark-lab-data/dev/gold/_READY.json
+            ${{ env.DAT535_OUTPUT_DIR }}/logs/
+            ${{ env.DAT535_OUTPUT_DIR }}/bronze/manifests/
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/_READY.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/runs/*/quality_report.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
           retention-days: 7
           if-no-files-found: ignore

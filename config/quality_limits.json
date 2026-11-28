@@ -1,0 +1,66 @@
+{
+  "derived_utc": "2026-11-28T12:41:14.804118+00:00",
+  "method": "5x worst monthly value, minimum 0.01%. Zero-tolerance checks remain 0. Minimum volume is 75% of the smallest observed month.",
+  "months": 36,
+  "first_month": "2023-01",
+  "last_month": "2025-12",
+  "limits": {
+    "max_rejected_pct": 0.01,
+    "max_time_mismatch_pct": 0.12,
+    "max_missing_weather_pct": 0.82,
+    "max_unmatched_airport_pct": 0,
+    "max_identity_conflicts": 0,
+    "max_missing_utc": 0,
+    "min_time_check_coverage_pct": 99.99
+  },
+  "min_period_rows_pct_of_median": 64,
+  "evidence": {
+    "rejected_pct": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.000177797058881052,
+      "worst_month": "2025-09"
+    },
+    "time_mismatch_pct": {
+      "min": 0.00040229723213757183,
+      "median": 0.0017862211881176156,
+      "max": 0.02237984746916393,
+      "worst_month": "2023-03"
+    },
+    "missing_weather_pct": {
+      "min": 0.020863615750822906,
+      "median": 0.060074841521895544,
+      "max": 0.16345037573600463,
+      "worst_month": "2024-11"
+    },
+    "unmatched_airport_pct": {
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0,
+      "worst_month": null
+    },
+    "identity_conflicts": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0,
+      "worst_month": null
+    },
+    "missing_utc": {
+      "min": 0,
+      "median": 0.0,
+      "max": 0,
+      "worst_month": null
+    },
+    "time_check_coverage_pct": {
+      "min": 99.99929892209272,
+      "median": 100.0,
+      "max": 100.0,
+      "worst_month": "2025-11"
+    },
+    "rows_pct_of_median": {
+      "min": 86.3,
+      "median_rows": 582463.0,
+      "worst_month": "2023-02"
+    }
+  }
+}

@@ -3,7 +3,6 @@
 import argparse
 import json
 import logging
-import os
 import sys
 import time
 from datetime import UTC, datetime
@@ -11,123 +10,167 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
-import aggregate
-import clean
-import ingest
+from bronze import ingest
+from common import config
+from common.publish import pipeline_lock
+from gold import aggregate
+from silver import clean
+from silver.airports import add_airport_overrides, prepare_airports
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
+config.setup_logging()
 logger = logging.getLogger(__name__)
 
-ROOT = Path(__file__).resolve().parent
-OUTPUT_DIR = os.getenv("DAT535_OUTPUT_DIR")
-RAW_DIR = os.getenv("DAT535_RAW_DIR")
 
+def airport_lookup(spark, bronze_airports):
+    return add_airport_overrides(spark, prepare_airports(bronze_airports))
 
-def parse_years(value):
-    return [int(year) for year in (value or "").split(",") if year.strip()]
-
-
-YEARS = parse_years(os.getenv("DAT535_YEARS"))
-PARTIAL_YEARS = parse_years(os.getenv("DAT535_PARTIAL_YEARS"))
 
 STAGES = {
-    "bronze": lambda: ingest.run(RAW_DIR, OUTPUT_DIR, YEARS or None, PARTIAL_YEARS or None),
-    "silver": lambda: clean.run(OUTPUT_DIR),
-    "gold": lambda: aggregate.run(OUTPUT_DIR),
+    "bronze": lambda: ingest.run(
+        config.raw_dir(),
+        config.data_dir(),
+        config.years() or None,
+        config.partial_years(),
+        airport_lookup,
+    ),
+    "silver": lambda: clean.run(config.data_dir()),
+    "gold": lambda: aggregate.run(config.data_dir()),
 }
-
-
-def data_dir():
-    return Path(OUTPUT_DIR) if OUTPUT_DIR else ROOT / "data"
-
-
-def log_dir():
-    return Path(OUTPUT_DIR) / "logs" if OUTPUT_DIR else ROOT / "logs" / "pipeline"
-
-
-def read_json(path):
-    return json.loads(path.read_text()) if path.is_file() else None
 
 
 def run_stages(names):
     results = {}
     start = time.time()
 
-    for name in names:
-        if any(r["status"] != "success" for r in results.values()):
-            logger.warning(f"Skipping {name} because an earlier stage failed")
-            results[name] = {"status": "skipped"}
-            continue
+    settings = config.active_settings()
+    logger.info(f"Data folder: {settings['data_dir']}, years: {settings['years']}")
 
-        logger.info(f"===== {name.upper()} =====")
-        stage_start = time.time()
-        try:
-            results[name] = STAGES[name]()
-        except Exception as e:
-            logger.exception(f"{name} failed")
-            results[name] = {"status": "failed", "error": str(e)}
-        results[name]["elapsed_time"] = time.time() - stage_start
+    try:
+        with pipeline_lock(config.data_dir()):
+            for name in names:
+                if any(r["status"] != "success" for r in results.values()):
+                    logger.warning(f"Skipping {name}: previous stage failed")
+                    results[name] = {"status": "skipped"}
+                    continue
+
+                logger.info(f"Stage: {name}")
+                stage_start = time.time()
+                try:
+                    results[name] = STAGES[name]()
+                except Exception as e:
+                    logger.exception(f"{name} failed")
+                    results[name] = {"status": "failed", "error": str(e)}
+                results[name]["elapsed_time"] = time.time() - stage_start
+    except RuntimeError as error:
+        logger.error(str(error))
+        results = {names[0]: {"status": "failed", "error": str(error), "elapsed_time": 0.0}}
+        results.update({name: {"status": "skipped"} for name in names[1:]})
 
     total = time.time() - start
 
-    logger.info("===== SUMMARY =====")
+    logger.info("Summary:")
     for name, result in results.items():
-        logger.info(f"  {name}: {result['status']} ({result.get('elapsed_time', 0):.2f}s)")
+        note = " - up to date" if result.get("up_to_date") else ""
+        logger.info(f"  {name}: {result['status']} ({result.get('elapsed_time', 0):.2f}s){note}")
     logger.info(f"  Total time: {total:.2f}s")
-    for line in summary_lines():
-        logger.info(line)
 
-    write_run_log(results, total)
+    found = collect_alerts(results)
+    for alert in found:
+        log = logger.error if alert["level"] == "error" else logger.warning
+        log(f"  Alert ({alert['stage']}): {alert['message']}")
+
+    write_run_log(results, total, found, settings)
     return results
 
 
-def summary_lines():
-    root = data_dir()
-    lines = []
+def collect_alerts(results):
+    alerts = []
 
-    for path in sorted((root / "bronze" / "manifests").glob("delivery_*.json")):
-        r = read_json(path)
-        lines.append(
-            f"  Bronze {r['year']}: {r['status']}, {r['received_count']} months, "
-            f"{r.get('source_records', 0):,} records"
+    def add(level, stage, message):
+        alerts.append({"level": level, "stage": stage, "message": message})
+
+    for stage, result in results.items():
+        if result["status"] == "failed":
+            add("error", stage, result.get("error", "failed"))
+
+    bronze = results.get("bronze", {})
+    for year, receipt in (bronze.get("receipts") or {}).items():
+        if receipt.get("revised_months"):
+            add(
+                "warning",
+                "bronze",
+                f"{year}: changed source files for months {receipt['revised_months']}. "
+                "New Bronze version ingested.",
+            )
+        if receipt.get("recovered_months"):
+            add(
+                "warning",
+                "bronze",
+                f"{year}: recovered manifests for months {receipt['recovered_months']}",
+            )
+        if receipt.get("weather_missing_months"):
+            add(
+                "warning",
+                "bronze",
+                f"{year}: no weather for months {receipt['weather_missing_months']}",
+            )
+        if receipt.get("corrupt_records"):
+            add(
+                "warning",
+                "bronze",
+                f"{year}: {receipt['corrupt_records']} malformed lines in "
+                "the source files (kept in Bronze, see the manifests)",
+            )
+        if len(receipt.get("schema_versions") or {}) > 1:
+            add("warning", "bronze", f"{year}: the source columns changed between months")
+
+    silver = results.get("silver", {})
+    if silver.get("status") == "success" and not silver.get("up_to_date"):
+        for warning in silver["report"].get("quality_warnings", []):
+            add("warning", "silver", warning)
+
+    gold = results.get("gold", {})
+    if gold.get("unknown_airlines"):
+        add(
+            "warning",
+            "gold",
+            f"no name for airlines {gold['unknown_airlines']} "
+            "(add them to config/reference/airlines.csv)",
         )
 
-    history = root / "silver" / "quality_history.jsonl"
-    if history.is_file() and history.read_text().strip():
-        last = json.loads(history.read_text().splitlines()[-1])
-        lines.append(
-            f"  Silver last run ({last['gate_status']}): {last['source_records']:,} in -> "
-            f"{last['accepted_records']:,} accepted, {last['rejected_records']:,} rejected, "
-            f"{last['duplicates_removed']:,} duplicates removed"
-        )
-
-    ready = read_json(root / "gold" / "_READY.json")
-    if ready:
-        manifest = read_json(Path(ready["run_path"]) / "manifest.json") or {}
-        for name, info in manifest.get("datasets", {}).items():
-            lines.append(f"  Gold {name}: {info['aggregate_rows']:,} rows")
-        lines.append(f"  Gold run {ready['run_id']} built from Silver {ready.get('silver_run_id')}")
-
-    return lines
+    return alerts
 
 
-def write_run_log(results, total):
-    folder = log_dir()
+def write_run_log(results, total, alerts=(), settings=None):
+    folder = config.log_dir()
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S_%fZ")
 
     stages = {
-        name: {k: v for k, v in r.items() if k in ("status", "error", "elapsed_time")}
+        name: {k: v for k, v in r.items() if k in ("status", "error", "elapsed_time", "up_to_date")}
         for name, r in results.items()
     }
-    log = {"finished_utc": stamp, "total_time": total, "stages": stages}
+    log = {
+        "finished_utc": stamp,
+        "total_time": total,
+        "settings": settings or {},
+        "stages": stages,
+        "alerts": list(alerts),
+    }
     (folder / f"pipeline_{stamp}.json").write_text(json.dumps(log, indent=2))
+    (folder / "last_run.json").write_text(json.dumps(log, indent=2))
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description="Run the DAT535 pipeline stages.")
     parser.add_argument("pipeline", choices=[*STAGES, "all"])
     args = parser.parse_args()
+
+    try:
+        config.validate()
+    except ValueError as error:
+        logger.error(str(error))
+        return 2
 
     names = list(STAGES) if args.pipeline == "all" else [args.pipeline]
     results = run_stages(names)
