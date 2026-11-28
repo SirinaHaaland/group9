@@ -2,3 +2,5 @@ iata,airport_name,country,latitude,longitude,timezone,icao
 XWA,Williston Basin International Airport,United States,48.2597836,-103.7505567,America/Chicago,KXWA
 EAR,Kearney Regional Airport,United States,40.7270406,-99.0067700,America/Chicago,KEAR
 BIH,Eastern Sierra Regional Airport,United States,37.3731,-118.3636,America/Los_Angeles,KBIH
+HEZ,Hardy-Anders Field Natchez-Adams County Airport,United States,31.61366,-91.29734,America/Chicago,KHEZ
+DJT,President Donald J. Trump International Airport,United States,26.6847,-80.0994,America/New_York,KDJT
