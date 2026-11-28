@@ -149,6 +149,16 @@ def main():
             raise RuntimeError("RDD and DataFrame results differ")
 
         silver_columns = len(silver.columns)
+
+        runtime = {
+            "spark_version": spark.version,
+            "spark_master": spark.sparkContext.master,
+            "default_parallelism": spark.sparkContext.defaultParallelism,
+            "driver_memory": spark.sparkContext.getConf().get("spark.driver.memory"),
+            "executor_memory": spark.sparkContext.getConf().get("spark.executor.memory"),
+            "shuffle_partitions": spark.conf.get("spark.sql.shuffle.partitions"),
+            "adaptive_execution": spark.conf.get("spark.sql.adaptive.enabled"),
+        }
     finally:
         spark.stop()
 
@@ -211,6 +221,7 @@ def main():
     provenance = {
         "measured_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "silver_run_id": silver_run.name,
+        "spark_runtime": runtime,
         "timing": "Median: 5 timed runs. 9 for pushdown, 3 for RDD comparison. One warm-up",
     }
 

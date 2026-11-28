@@ -534,3 +534,37 @@ def test_weather_download_failure(tmp_path, monkeypatch):
         download.download_weather(
             spark, tmp_path, tmp_path / "bronze", [(2025, 3)], lambda spark, airports: lookup
         )
+
+
+def test_conflicting_bronze_manifests(tmp_path):
+    output = tmp_path / "bronze"
+    output.mkdir()
+    (output / "part-00000.parquet").write_bytes(b"test data")
+
+    external = tmp_path / "manifest.json"
+
+    previous = {
+        "run_id": "old",
+        "checksum_sha256": "aaa",
+        "version": 1,
+        "bronze_format": ingest.BRONZE_FORMAT,
+        "status": "SUCCESS",
+    }
+
+    embedded = {
+        **previous,
+        "run_id": "new",
+        "checksum_sha256": "bbb",
+        "version": 2,
+    }
+
+    external.write_text(json.dumps(previous))
+    (output / "_manifest.json").write_text(json.dumps(embedded))
+
+    assert ingest.ingestion_state(external, output, "bbb") == (
+        "recover",
+        embedded,
+    )
+
+    with pytest.raises(RuntimeError, match="Conflicting Bronze manifests"):
+        ingest.ingestion_state(external, output, "aaa")

@@ -382,3 +382,32 @@ def test_weather_at_both_ends_uses_the_right_denominators(spark):
     assert rows["fair"].cancelled_reported_as_weather == 0  # Cancelled, but reported as airline.
     assert rows["fair"].arrival_delay_rate_pct is None  # No completed flight.
     validate_gold(table, {"total_flights": 4}, "weather_origin_destination")
+
+
+def test_gold_outputs_present(tmp_path):
+    from gold.aggregate import gold_outputs_present
+
+    tables = [
+        "airline_performance",
+        "reported_reasons",
+        "airport_performance",
+        "weekday_hour_performance",
+        "daily_trends",
+        "weather_at_origin",
+        "weather_origin_destination",
+    ]
+
+    manifest = {"datasets": {name: {"path": name} for name in tables}}
+
+    assert not gold_outputs_present(tmp_path, manifest)
+
+    for name in tables:
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "part-00000.parquet").write_bytes(b"test data")
+
+    assert gold_outputs_present(tmp_path, manifest)
+
+    (tmp_path / tables[0] / "part-00000.parquet").unlink()
+
+    assert not gold_outputs_present(tmp_path, manifest)

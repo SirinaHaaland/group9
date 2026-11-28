@@ -213,13 +213,16 @@ def test_identity_conflicts(spark):
 
 def test_plan_partitions(tmp_path):
     for month in (1, 2):
-        (tmp_path / "flights" / "year=2025" / f"month={month}").mkdir(parents=True)
+        folder = tmp_path / "flights" / "year=2025" / f"month={month}"
+        folder.mkdir(parents=True)
+        (folder / "part-00000.parquet").write_bytes(b"test data")
 
     manifests = {
         "2025-01": {"checksum_sha256": "aaa"},
         "2025-02": {"checksum_sha256": "bbb-revised"},
         "2025-03": {"checksum_sha256": "ccc"},
     }
+
     previous = {
         "2025-01": {"source_checksum": "aaa"},
         "2025-02": {"source_checksum": "bbb"},
@@ -232,21 +235,65 @@ def test_plan_partitions(tmp_path):
 
     assert plan_partitions(manifests, {}, None) == (list(manifests), [])
 
+    # A missing Parquet file must trigger reprocessing.
+    (tmp_path / "flights" / "year=2025" / "month=1" / "part-00000.parquet").unlink()
+
+    assert plan_partitions(manifests, previous, tmp_path) == (
+        list(manifests),
+        [],
+    )
+
 
 def test_month_is_rebuilt_when_its_weather_partition_is_missing(tmp_path):
-    (tmp_path / "flights" / "year=2025" / "month=1").mkdir(parents=True)
+    flights = tmp_path / "flights" / "year=2025" / "month=1"
+    flights.mkdir(parents=True)
+    (flights / "part-00000.parquet").write_bytes(b"test data")
+
     manifests = {"2025-01": {"checksum_sha256": "aaa"}}
     weather = {"2025-01": {"checksum_sha256": "www"}}
-    previous = {"2025-01": {"source_checksum": "aaa", "weather_checksum": "www"}}
+    previous = {
+        "2025-01": {
+            "source_checksum": "aaa",
+            "weather_checksum": "www",
+        }
+    }
 
-    assert plan_partitions(manifests, previous, tmp_path, weather) == (["2025-01"], [])
+    assert plan_partitions(manifests, previous, tmp_path, weather) == (
+        ["2025-01"],
+        [],
+    )
 
-    (tmp_path / "weather" / "year=2025" / "month=1").mkdir(parents=True)
-    assert plan_partitions(manifests, previous, tmp_path, weather) == ([], ["2025-01"])
+    folder = tmp_path / "weather" / "year=2025" / "month=1"
+    folder.mkdir(parents=True)
 
-    no_weather = {"2025-01": {"source_checksum": "aaa", "weather_checksum": None}}
-    (tmp_path / "weather" / "year=2025" / "month=1").rmdir()
-    assert plan_partitions(manifests, no_weather, tmp_path, {}) == ([], ["2025-01"])
+    # Empty weather folder must not be reused.
+    assert plan_partitions(manifests, previous, tmp_path, weather) == (
+        ["2025-01"],
+        [],
+    )
+
+    parquet = folder / "part-00000.parquet"
+    parquet.write_bytes(b"test data")
+
+    assert plan_partitions(manifests, previous, tmp_path, weather) == (
+        [],
+        ["2025-01"],
+    )
+
+    no_weather = {
+        "2025-01": {
+            "source_checksum": "aaa",
+            "weather_checksum": None,
+        }
+    }
+
+    parquet.unlink()
+    folder.rmdir()
+
+    assert plan_partitions(manifests, no_weather, tmp_path, {}) == (
+        [],
+        ["2025-01"],
+    )
 
 
 def test_aircraft_cancellation_and_taxi_columns(spark):

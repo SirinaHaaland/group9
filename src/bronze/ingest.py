@@ -17,7 +17,7 @@ from bronze.download import (
 )
 from common import config
 from common.config import spark_session
-from common.publish import code_version, read_json, write_json
+from common.publish import code_version, has_parquet_files, read_json, write_json
 
 logger = logging.getLogger(__name__)
 
@@ -166,7 +166,22 @@ def find_csv_files(source_dir, years=None, optional_years=()):
 
 
 def has_bronze_files(output):
-    return (output / EMBEDDED_MANIFEST).is_file() and any(output.glob("*.parquet"))
+    return (output / EMBEDDED_MANIFEST).is_file() and has_parquet_files(output)
+
+
+def manifests_match(previous, embedded):
+    fields = ("run_id", "checksum_sha256", "version", "bronze_format")
+
+    return bool(
+        previous
+        and embedded
+        and previous.get("status") == "SUCCESS"
+        and embedded.get("status") == "SUCCESS"
+        and all(
+            previous.get(field) is not None and previous[field] == embedded.get(field)
+            for field in fields
+        )
+    )
 
 
 def source_unchanged(source_file, manifest_path, output):
@@ -175,11 +190,11 @@ def source_unchanged(source_file, manifest_path, output):
         return False
 
     previous = read_json(manifest_path)
+    embedded = read_json(output / EMBEDDED_MANIFEST)
     stat = source_file.stat()
 
     return bool(
-        previous
-        and previous.get("status") == "SUCCESS"
+        manifests_match(previous, embedded)
         and previous.get("source_size_bytes") == stat.st_size
         and previous.get("source_mtime_ns") == stat.st_mtime_ns
         and previous.get("bronze_format") == BRONZE_FORMAT
@@ -192,22 +207,27 @@ def ingestion_state(manifest_path, output, checksum):
     embedded = read_json(output / EMBEDDED_MANIFEST)
 
     if (
-        previous
+        manifests_match(previous, embedded)
         and previous.get("checksum_sha256") == checksum
-        and previous.get("status") == "SUCCESS"
         and previous.get("bronze_format") == BRONZE_FORMAT
         and has_bronze_files(output)
     ):
         return "skip", previous
 
-    # Recover when Bronze data exists but the external manifest was not updated.
+    # Recover when data was published but the external manifest was not updated.
     if (
         embedded
+        and embedded.get("status") == "SUCCESS"
         and embedded.get("checksum_sha256") == checksum
         and embedded.get("bronze_format") == BRONZE_FORMAT
         and has_bronze_files(output)
     ):
         return "recover", embedded
+
+    if previous and embedded and not manifests_match(previous, embedded):
+        raise RuntimeError(
+            f"Conflicting Bronze manifests for {output}. Manual inspection required."
+        )
 
     return "ingest", previous
 

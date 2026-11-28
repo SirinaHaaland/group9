@@ -12,6 +12,7 @@ from common.publish import (
     code_version,
     current_run,
     fingerprint,
+    has_parquet_files,
     prune_runs,
     publish_run,
     published_manifest,
@@ -168,6 +169,22 @@ def check_silver_run_id(flights, expected):
         raise RuntimeError(f"Unexpected Silver run IDs: {wrong}")
 
 
+def gold_outputs_present(run_dir, manifest):
+    expected = {
+        "airline_performance",
+        "reported_reasons",
+        "airport_performance",
+        "weekday_hour_performance",
+        "daily_trends",
+        "weather_at_origin",
+        "weather_origin_destination",
+    }
+
+    datasets = manifest.get("datasets", {})
+
+    return set(datasets) == expected and all(has_parquet_files(run_dir / name) for name in expected)
+
+
 def run(data_dir=None):
     data_dir = Path(data_dir or config.data_dir())
     silver = data_dir / "silver"
@@ -195,12 +212,14 @@ def run(data_dir=None):
         previous
         and previous.get("fingerprint") == gold_fingerprint
         and previous.get("silver_run_id") == silver_run_id
+        and gold_outputs_present(current_run(gold), previous)
     ):
         logger.info(f"Gold is up to date (run {previous['run_id']}).")
         return {
             "status": "success",
             "up_to_date": True,
             "run_id": previous["run_id"],
+            "silver_run_id": silver_run_id,
             "datasets": previous["datasets"],
             "elapsed_time": time.time() - start_time,
         }
@@ -305,6 +324,7 @@ def run(data_dir=None):
         "status": "success",
         "up_to_date": False,
         "run_id": run_id,
+        "silver_run_id": silver_run_id,
         "datasets": outputs,
         "unknown_airlines": unknown_airlines,
         "elapsed_time": time.time() - start_time,
