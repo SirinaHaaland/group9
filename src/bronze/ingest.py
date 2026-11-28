@@ -11,6 +11,7 @@ from pyspark.sql import functions as F
 
 from bronze.download import (
     EXPECTED_MONTHS,
+    WEATHER_FILE,
     download_missing,
     download_weather,
     get_period,
@@ -490,6 +491,46 @@ def ingest_airports(spark, source_dir, bronze_dir):
     return result
 
 
+def fetch_missing_weather(spark, source_dir, bronze_dir, year, months, airport_lookup):
+    folder = source_dir / "weather" / str(year)
+    missing = [
+        month
+        for month in months
+        if not (folder / WEATHER_FILE.format(year=year, month=month)).exists()
+    ]
+
+    if not missing:
+        return
+
+    lookup = airport_lookup(spark, spark.read.parquet(str(bronze_dir / "airports")))
+    station_of = {
+        row["iata"]: row["weather_station"]
+        for row in lookup.select("iata", "weather_station").collect()
+    }
+
+    for month in missing:
+        flights = spark.read.parquet(str(bronze_dir / "flights" / f"period={year}-{month:02d}"))
+        codes = flights.select("Origin").union(flights.select("Dest"))
+        airports = {row[0].strip().upper() for row in codes.distinct().collect() if row[0]}
+        unknown = sorted(
+            code
+            for code in airports
+            if len(code) == 3 and code.isascii() and code.isalnum() and code not in station_of
+        )
+        if unknown:
+            raise RuntimeError(
+                f"{year}-{month:02d}: Missing airport references: {unknown}. "
+                "Update config/reference/airport_overrides.csv and rerun."
+            )
+        stations = sorted({station_of[code] for code in airports if station_of.get(code)})
+
+        target = folder / WEATHER_FILE.format(year=year, month=month)
+        logger.info(
+            f"Weather {year}-{month:02d}: {len(stations)} stations for {len(airports)} airports"
+        )
+        download_weather(target, year, month, stations)
+
+
 def ingest_year(spark, files, receipt, source_dir, bronze_dir, airport_lookup):
     year = receipt["year"]
     metadata_dir = bronze_dir / "manifests"
@@ -511,10 +552,11 @@ def ingest_year(spark, files, receipt, source_dir, bronze_dir, airport_lookup):
     receipt["corrupt_records"] = sum(manifest.get("corrupt_records") or 0 for manifest in manifests)
 
     if airport_lookup:
-        periods = [(year, month) for month in months]
-        download_weather(spark, source_dir, bronze_dir, periods, airport_lookup)
+        fetch_missing_weather(spark, source_dir, bronze_dir, year, months, airport_lookup)
 
     weather_months = []
+    weather_revised = []
+
     for source_file in sorted((source_dir / "weather" / str(year)).glob("weather_*.csv")):
         month = get_period(source_file.name)[1]
         if month in months:
@@ -522,7 +564,14 @@ def ingest_year(spark, files, receipt, source_dir, bronze_dir, airport_lookup):
             weather_files[result] += 1
             weather_months.append(month)
 
+            if result == "revised":
+                weather_revised.append(month)
+
+            manifest = read_json(metadata_dir / f"weather_{year}_{month:02d}.json")
+            receipt["corrupt_records"] += manifest.get("corrupt_records") or 0
+
     receipt["weather_months"] = sorted(weather_months)
+    receipt["weather_revised_months"] = sorted(weather_revised)
     receipt["weather_missing_months"] = sorted(set(months) - set(weather_months))
 
     schema_versions = {}

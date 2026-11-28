@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-import json
 import logging
 import os
 import sys
@@ -12,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
 from bronze import ingest
 from common import config
-from common.publish import code_version, pipeline_lock
+from common.publish import code_version, pipeline_lock, write_json
 from gold import aggregate
 from silver import clean
 from silver.airports import add_airport_overrides, prepare_airports
@@ -102,6 +101,13 @@ def collect_alerts(results):
                 f"{year}: changed source files for months {receipt['revised_months']}. "
                 "New Bronze version ingested.",
             )
+        if receipt.get("weather_revised_months"):
+            add(
+                "warning",
+                "bronze",
+                f"{year}: revised weather files for months {receipt['weather_revised_months']}. "
+                "New Bronze version ingested.",
+            )
         if receipt.get("recovered_months"):
             add(
                 "warning",
@@ -176,8 +182,8 @@ def write_run_log(results, total, alerts=(), settings=None):
         "alerts": list(alerts),
     }
 
-    (folder / f"pipeline_{stamp}.json").write_text(json.dumps(log, indent=2))
-    (folder / "last_run.json").write_text(json.dumps(log, indent=2))
+    write_json(folder / f"pipeline_{stamp}.json", log)
+    write_json(folder / "last_run.json", log)
 
 
 def main():

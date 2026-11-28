@@ -141,37 +141,11 @@ def is_weather_csv(path):
         return f.readline().startswith(b"station,valid")
 
 
-def airports_in_flights(spark, bronze_dir, year, month):
-    flights = spark.read.parquet(str(bronze_dir / "flights" / f"period={year}-{month:02d}"))
-    codes = flights.select("Origin").union(flights.select("Dest")).distinct().collect()
-    return {row[0] for row in codes if row[0]}
+def download_weather(target, year, month, stations):
+    if not stations:
+        raise ValueError(f"No weather stations for {year}-{month:02d}")
 
+    if not download(weather_url(year, month, stations), target, looks_right=is_weather_csv):
+        raise RuntimeError(f"Weather download failed for {year}-{month:02d}: HTTP 404")
 
-def download_weather(spark, source_dir, bronze_dir, periods, airport_lookup):
-    missing = [
-        (year, month)
-        for year, month in periods
-        if not (
-            source_dir / "weather" / str(year) / WEATHER_FILE.format(year=year, month=month)
-        ).exists()
-    ]
-    if not missing:
-        return
-
-    lookup = airport_lookup(spark, spark.read.parquet(str(bronze_dir / "airports")))
-    station_of = {
-        row["iata"]: row["weather_station"]
-        for row in lookup.select("iata", "weather_station").collect()
-    }
-
-    for year, month in missing:
-        target = source_dir / "weather" / str(year) / WEATHER_FILE.format(year=year, month=month)
-        airports = airports_in_flights(spark, bronze_dir, year, month)
-        stations = sorted({station_of[a] for a in airports if station_of.get(a)})
-
-        logger.info(
-            f"Weather {year}-{month:02d}: {len(stations)} stations for {len(airports)} airports"
-        )
-        if not download(weather_url(year, month, stations), target, looks_right=is_weather_csv):
-            raise RuntimeError(f"Weather download failed for {year}-{month:02d}: HTTP 404")
-        time.sleep(WEATHER_PAUSE_SECONDS)
+    time.sleep(WEATHER_PAUSE_SECONDS)

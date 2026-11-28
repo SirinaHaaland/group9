@@ -43,6 +43,7 @@ from silver.quality import (
     WRITTEN_METRICS,
     bronze_null_counts,
     check_quality,
+    enrichment_details,
     quality_warnings,
     save_history,
     silver_metrics,
@@ -322,6 +323,7 @@ def process_periods(
     timer.done("identity_check")
 
     silver_counts = silver_metrics(flights)
+    enrichment = enrichment_details(flights)
     timer.done("read_back_metrics")
 
     entries = {}
@@ -356,6 +358,7 @@ def process_periods(
                 **{r["reason"]: r["count"] for r in reasons if r["_source_period"] == period},
             },
             "metrics": {name: after[name] for name in WRITTEN_METRICS},
+            "enrichment_details": enrichment.get(period, []),
             "flight_totals": {name: after[name] for name in FLIGHT_TOTALS},
             "column_counts": {
                 "bronze": {k: v for k, v in before.items() if "__" in k},
@@ -544,6 +547,13 @@ def run(data_dir=None):
             logger.warning(f"Silver quality warning: {warning}")
 
         if gate["status"] != "PASS":
+            for period, part in partitions.items():
+                for detail in part.get("enrichment_details", []):
+                    if detail["unmatched"]:
+                        logger.error(
+                            f"{period}: unknown airport {detail['airport']} "
+                            f"({detail['role']}), {detail['unmatched']} flights affected"
+                        )
             raise RuntimeError(
                 f"Silver quality gate failed: {gate['failures']} "
                 f"(run {silver_run_id} not published)"
