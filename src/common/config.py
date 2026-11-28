@@ -86,6 +86,7 @@ def spark_settings():
     return {
         "spark.master": setting("DAT535_SPARK_MASTER", "local[*]"),
         "spark.driver.memory": setting("DAT535_DRIVER_MEMORY", "2g"),
+        "spark.executor.memory": setting("DAT535_EXECUTOR_MEMORY", "1g"),
         "spark.sql.shuffle.partitions": setting("DAT535_SHUFFLE_PARTITIONS", "16"),
     }
 
