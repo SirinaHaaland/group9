@@ -4,6 +4,15 @@ on:
   push:
     branches: [dev]
   workflow_dispatch:
+    inputs:
+      run_tests:
+        description: "Run automated tests"
+        type: boolean
+        default: true
+      run_benchmarks:
+        description: "Run performance experiments"
+        type: boolean
+        default: false
 
 concurrency:
   group: dat535
@@ -32,6 +41,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Test
+        if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: |
           source ~/spark-env/bin/activate
           pip install --quiet pytest ruff
@@ -45,6 +55,7 @@ jobs:
           python $GITHUB_WORKSPACE/run_pipeline.py all
 
       - name: Run performance experiments
+        if: ${{ github.event_name == 'push' || inputs.run_benchmarks }}
         run: |
           source ~/spark-env/bin/activate
           python "$GITHUB_WORKSPACE/tools/explain_plans.py"

@@ -12,9 +12,25 @@ on:
         type: choice
         options: [all, bronze, silver, gold]
       full_refresh:
-        description: Rebuild every month
+        description: Rebuild Silver and Gold from existing Bronze data
         type: boolean
         default: false
+      run_tests:
+        description: Run automated tests
+        type: boolean
+        default: true
+      run_profiling:
+        description: Profile thresholds and compare quality limits
+        type: boolean
+        default: false
+      run_benchmarks:
+        description: Run performance experiments
+        type: boolean
+        default: false
+      run_notebook:
+        description: Run results notebook
+        type: boolean
+        default: true
 
 concurrency:
   group: dat535
@@ -45,6 +61,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Test
+        if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: |
           source ~/spark-env/bin/activate
           pip install --quiet pytest
@@ -59,25 +76,25 @@ jobs:
           python "$GITHUB_WORKSPACE/run_pipeline.py" "$STAGE_TO_RUN"
 
       - name: Profile thresholds
-        if: ${{ (inputs.stage || 'all') == 'all' }}
+        if: ${{ (inputs.stage || 'all') == 'all' && inputs.run_profiling }}
         run: |
           source ~/spark-env/bin/activate
           python "$GITHUB_WORKSPACE/tools/profile_thresholds.py"
 
       - name: Compare quality limits
-        if: ${{ (inputs.stage || 'all') == 'all' }}
+        if: ${{ (inputs.stage || 'all') == 'all' && inputs.run_profiling }}
         run: |
           source ~/spark-env/bin/activate
           python "$GITHUB_WORKSPACE/tools/derive_limits.py"
 
       - name: Run performance experiments
-        if: ${{ (inputs.stage || 'all') == 'all' }}
+        if: ${{ (inputs.stage || 'all') == 'all' && inputs.run_benchmarks }}
         run: |
           source ~/spark-env/bin/activate
           python "$GITHUB_WORKSPACE/tools/explain_plans.py"
 
       - name: Run results notebook
-        if: ${{ (inputs.stage || 'all') == 'all' }}
+        if: ${{ (inputs.stage || 'all') == 'all' && (github.event_name == 'push' || inputs.run_notebook) }}
         run: |
           source ~/spark-env/bin/activate
           cd "$GITHUB_WORKSPACE/notebooks"
