@@ -1,0 +1,310 @@
+{
+  "profiled_utc": "2026-11-28T13:05:16+00:00",
+  "source": "Bronze",
+  "raw_profile": "Before cleaning",
+  "hourly_profile": "After plausibility filtering and hourly deduplication",
+  "statistical_method": "Q1 - 3*IQR to Q3 + 3*IQR",
+  "statistical_use": "Comparison only",
+  "flight_months": [
+    "2023-01",
+    "2025-12",
+    36
+  ],
+  "weather_months": [
+    "2023-01",
+    "2025-12",
+    36
+  ],
+  "flight_rows": 20928579,
+  "weather_rows": 9964808,
+  "distinct_weather_observations": 8846815,
+  "station_hours": 8841636,
+  "thresholds": [
+    {
+      "threshold": "MIN_DELAY_MIN, MAX_DELAY_MIN (departure_delay)",
+      "value": [
+        -240,
+        7200
+      ],
+      "unit": "minutes",
+      "observed": {
+        "values": 20652489,
+        "min": -115.0,
+        "p0_1": -20.0,
+        "p25": -6.0,
+        "p75": 9.0,
+        "p99": 217.0,
+        "p99_9": 759.0,
+        "max": 4413.0
+      },
+      "outside_threshold": 0,
+      "statistical_range": [
+        -51.0,
+        54.0
+      ],
+      "outside_statistical_range": 1689803
+    },
+    {
+      "threshold": "MIN_DELAY_MIN, MAX_DELAY_MIN (arrival_delay)",
+      "value": [
+        -240,
+        7200
+      ],
+      "unit": "minutes",
+      "observed": {
+        "values": 20588134,
+        "min": -128.0,
+        "p0_1": -50.0,
+        "p25": -15.0,
+        "p75": 10.0,
+        "p99": 216.0,
+        "p99_9": 747.0,
+        "max": 4405.0
+      },
+      "outside_threshold": 0,
+      "statistical_range": [
+        -90.0,
+        85.0
+      ],
+      "outside_statistical_range": 1005108
+    },
+    {
+      "threshold": "MAX_DISTANCE_MILES",
+      "value": 6000,
+      "unit": "miles",
+      "observed": {
+        "values": 20928579,
+        "min": 11.0,
+        "p0_1": 67.0,
+        "p25": 399.0,
+        "p75": 1069.0,
+        "p99": 2611.0,
+        "p99_9": 3801.0,
+        "max": 5095.0
+      },
+      "outside_threshold": 0,
+      "statistical_range": [
+        -1611.0,
+        3079.0
+      ],
+      "outside_statistical_range": 42014
+    },
+    {
+      "threshold": "DISTANCE_TOLERANCE_MILES",
+      "value": 15,
+      "unit": "miles between BTS distance and great circle",
+      "route_distance_pairs": 8047,
+      "observed": {
+        "values": 8047,
+        "min": 0.0,
+        "p0_1": 0.0,
+        "p25": 1.0,
+        "p75": 2.0,
+        "p99": 6.0,
+        "p99_9": 8.0,
+        "max": 12.0
+      },
+      "outside_threshold": 0,
+      "statistical_range": [
+        -2.0,
+        5.0
+      ],
+      "outside_statistical_range": 154
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[temperature_c]",
+      "value": [
+        -60,
+        52
+      ],
+      "unit": "c",
+      "observed": {
+        "values": 8821957,
+        "min": -58.3,
+        "p0_1": -27.8,
+        "p25": 6.1,
+        "p75": 23.3,
+        "p99": 35.0,
+        "p99_9": 41.0,
+        "max": 58.0
+      },
+      "outside_threshold": 8,
+      "statistical_range": [
+        -45.5,
+        74.9
+      ],
+      "outside_statistical_range": 2
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[dew_point_c]",
+      "value": [
+        -70,
+        40
+      ],
+      "unit": "c",
+      "observed": {
+        "values": 8809194,
+        "min": -98.0,
+        "p0_1": -30.6,
+        "p25": -1.0,
+        "p75": 16.1,
+        "p99": 25.0,
+        "p99_9": 26.7,
+        "max": 37.1
+      },
+      "outside_threshold": 4,
+      "statistical_range": [
+        -52.3,
+        67.4
+      ],
+      "outside_statistical_range": 5
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[wind_kt]",
+      "value": [
+        0,
+        100
+      ],
+      "unit": "kt",
+      "observed": {
+        "values": 8801999,
+        "min": 0.0,
+        "p0_1": 0.0,
+        "p25": 4.0,
+        "p75": 10.0,
+        "p99": 21.0,
+        "p99_9": 29.0,
+        "max": 250.0
+      },
+      "outside_threshold": 59,
+      "statistical_range": [
+        -14.0,
+        28.0
+      ],
+      "outside_statistical_range": 9790
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[gust_kt]",
+      "value": [
+        0,
+        130
+      ],
+      "unit": "kt",
+      "observed": {
+        "values": 1209129,
+        "min": 0.0,
+        "p0_1": 11.0,
+        "p25": 19.0,
+        "p75": 26.0,
+        "p99": 41.0,
+        "p99_9": 51.0,
+        "max": 256.0
+      },
+      "outside_threshold": 18,
+      "statistical_range": [
+        -2.0,
+        47.0
+      ],
+      "outside_statistical_range": 2695
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[visibility_miles]",
+      "value": [
+        0,
+        100
+      ],
+      "unit": "miles",
+      "observed": {
+        "values": 8823793,
+        "min": 0.0,
+        "p0_1": 0.25,
+        "p25": 10.0,
+        "p75": 10.0,
+        "p99": 10.0,
+        "p99_9": 12.0,
+        "max": 34005.0
+      },
+      "outside_threshold": 18,
+      "statistical_range": "none, the quartiles are equal"
+    },
+    {
+      "threshold": "WEATHER_PLAUSIBLE[precip_in]",
+      "value": [
+        0,
+        15
+      ],
+      "unit": "in",
+      "observed": {
+        "values": 8840903,
+        "min": 0.0,
+        "p0_1": 0.0,
+        "p25": 0.0,
+        "p75": 0.0,
+        "p99": 0.09,
+        "p99_9": 0.46,
+        "max": 4.2
+      },
+      "outside_threshold": 0,
+      "statistical_range": "none, the quartiles are equal"
+    },
+    {
+      "threshold": "STRONG_WIND_KT",
+      "value": 25,
+      "unit": "kt",
+      "station_hours": 8841636,
+      "wind_p99": 21.0,
+      "hours_at_or_above": 33559,
+      "pct_of_hours": 0.38
+    },
+    {
+      "threshold": "STRONG_GUST_KT",
+      "value": 35,
+      "unit": "kt",
+      "hours_with_a_gust": 1208336,
+      "gust_p95": 34.0,
+      "hours_at_or_above": 49049,
+      "pct_of_hours": 0.555,
+      "pct_of_hours_with_a_gust": 4.059
+    },
+    {
+      "threshold": "LOW_VISIBILITY_MILES",
+      "value": 1,
+      "unit": "miles",
+      "visibility_p1": 0.75,
+      "hours_below": 110552,
+      "pct_of_hours": 1.25
+    },
+    {
+      "threshold": "TEMPERATURE_SPIKE_C",
+      "value": 10,
+      "unit": "C",
+      "isolated_jumps": {
+        "values": 1233941,
+        "p99": 2.7,
+        "p99_9": 4.4,
+        "p99_99": 9.0,
+        "max": 71.1,
+        "above_limit": 81
+      },
+      "hours_removed": 81
+    },
+    {
+      "threshold": "WIND_SPIKE_KT, WIND_OVER_GUST_KT",
+      "value": [
+        30,
+        10
+      ],
+      "unit": "kt",
+      "isolated_jumps": {
+        "values": 1756695,
+        "p99": 7.0,
+        "p99_9": 14.0,
+        "p99_99": 26.0,
+        "max": 94.0,
+        "above_limit": 144
+      },
+      "hours_removed": 166,
+      "values_above_gust_limit": 53
+    }
+  ]
+}

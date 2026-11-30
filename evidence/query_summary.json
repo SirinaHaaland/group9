@@ -1,13 +1,22 @@
 {
-  "measured_utc": "2026-11-28T13:06:05+00:00",
-  "silver_run_id": "ee909aba-759f-4858-9dc1-a1d858327fd0",
+  "measured_utc": "2026-11-30T02:55:22+00:00",
+  "silver_run_id": "a3d0c5b1-74ac-4b1b-a6a1-063fa191b20a",
+  "spark_runtime": {
+    "spark_version": "3.5.0",
+    "spark_master": "spark://10.0.9.235:7077",
+    "default_parallelism": 4,
+    "driver_memory": "2g",
+    "executor_memory": "2g",
+    "shuffle_partitions": "16",
+    "adaptive_execution": "true"
+  },
   "timing": "Median: 5 timed runs. 9 for pushdown, 3 for RDD comparison. One warm-up",
   "experiments": [
     {
       "experiment": "1. Broadcast join",
       "compared": "Broadcast vs sort-merge airport join",
-      "result": "1.25 s against 3.78 s, same row count",
-      "detail": "BroadcastHashJoin LeftOuter BuildRight (19) / SortMergeJoin LeftOuter (25), 20,928,576 rows in both"
+      "result": "6.54 s against 14.07 s, same row count",
+      "detail": "BroadcastHashJoin LeftOuter BuildRight (19) / SortMergeJoin LeftOuter (25), 26,227,574 rows in both"
     },
     {
       "experiment": "2. Partition pruning",
@@ -24,20 +33,20 @@
     {
       "experiment": "4. Filter pushdown",
       "compared": "filter airline = 'HA', pushdown on vs off",
-      "result": "0.065 s against 0.124 s",
+      "result": "0.212 s against 0.530 s",
       "detail": "PushedFilters: [IsNotNull(airline), EqualTo(airline,HA)]"
     },
     {
       "experiment": "5. Data skew",
       "compared": "rows per key, largest / smallest",
-      "result": "months 1.26, airlines 17.7, top 10 airports have 33.4 % of flights",
-      "detail": "36 months from 502,749 to 634,613 rows. 15 airlines from HA 239,581 to WN 4,249,769. 362 airports, median 7,578, largest ATL 992,806"
+      "result": "months 1.26, airlines 22.1, top 10 airports have 33.4 % of flights",
+      "detail": "45 months from 502,749 to 634,613 rows. 15 airlines from HA 239,581 to WN 5,288,211. 370 airports, median 9,109, largest ATL 1,228,910"
     },
     {
       "experiment": "6. RDD vs DataFrame",
-      "compared": "average arrival delay per airline, 2025-12",
-      "result": "DataFrame 0.07 s, RDD 0.64 s, matching aggregates",
-      "detail": "571,924 completed flights, 14 airlines"
+      "compared": "average arrival delay per airline, 2026-09",
+      "result": "DataFrame 0.16 s, RDD 1.18 s, matching aggregates",
+      "detail": "563,591 completed flights, 12 airlines"
     }
   ]
 }

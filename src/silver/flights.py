@@ -1,10 +1,10 @@
 from pyspark.sql import functions as F
 
-MIN_DELAY_MIN = -240  # Observed min: -128 min.
-MAX_DELAY_MIN = 7200  # Observed max: 4413 min.
-MAX_DISTANCE_MILES = 6000  # Observed max: 5095 miles.
+MIN_DELAY_MIN = -240
+MAX_DELAY_MIN = 7200
+MAX_DISTANCE_MILES = 6000
 
-LATE_MINUTES = 15  # BTS definition of a delayed flight.
+LATE_MINUTES = 15  # BTS arrival delay threshold.
 
 FLIGHT_COLUMNS = [
     "FlightDate",

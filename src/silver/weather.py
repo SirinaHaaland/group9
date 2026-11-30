@@ -3,23 +3,24 @@ from pyspark.sql import functions as F
 
 from silver.flights import source_period
 
-# Measurements outside these ranges become null rather than rejecting the observation.
+# Measurements outside these ranges become null.
 WEATHER_PLAUSIBLE = {
     "temperature_c": (-60, 52),
-    "dew_point_c": (-70, 40),  # Observed min: -98 C.
-    "wind_kt": (0, 100),  # Observed P99.9: 29 kt.
+    "dew_point_c": (-70, 40),
+    "wind_kt": (0, 100),
     "gust_kt": (0, 130),
-    "visibility_miles": (0, 100),  # Observed max: 34005 miles.
-    "precip_in": (0, 15),  # Observed max: 4.2 in.
+    "visibility_miles": (0, 100),
+    "precip_in": (0, 15),
 }
 
-# The counts are from tools/profile_thresholds.py on 2023 to 2025.
-TEMPERATURE_SPIKE_C = 10  # 81 hourly values removed.
-WIND_SPIKE_KT = 30  # 166 wind values removed by the two wind rules together.
-WIND_OVER_GUST_KT = 10  # 53 flagged values, overlapping with the wind spike check
+# Temporal outlier thresholds
+TEMPERATURE_SPIKE_C = 10
+WIND_SPIKE_KT = 30
+WIND_OVER_GUST_KT = 10
 
-STRONG_WIND_KT = 25  # Observed wind P99: 21 kt.
-STRONG_GUST_KT = 35  # Observed gust P95: 34 kt.
+# Weather classification thresholds
+STRONG_WIND_KT = 25
+STRONG_GUST_KT = 35
 LOW_VISIBILITY_MILES = 1
 
 FLIGHT_WEATHER = ["temperature_c", "wind_kt", "visibility_miles", "precip_in", "weather_condition"]
