@@ -74,6 +74,8 @@ jobs:
             ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
             ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/reports/
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/reports/
             ${{ steps.benchmarks.outcome == 'success' && format('{0}/logs/performance/query_summary.json', env.DAT535_OUTPUT_DIR) || '' }}
           retention-days: 7
           if-no-files-found: ignore

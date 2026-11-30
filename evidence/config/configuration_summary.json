@@ -1,0 +1,38 @@
+[
+  {
+    "batch": 6,
+    "shuffle": 4,
+    "executor": "2g",
+    "driver": "2g",
+    "median_seconds": 295.9,
+    "min_seconds": 292.23,
+    "max_seconds": 299.29,
+    "runs": 3,
+    "status": "success",
+    "improvement_pct": 1.15
+  },
+  {
+    "batch": 6,
+    "shuffle": 16,
+    "executor": "2g",
+    "driver": "2g",
+    "median_seconds": 299.33,
+    "min_seconds": 290.33,
+    "max_seconds": 302.03,
+    "runs": 3,
+    "status": "success",
+    "improvement_pct": 0.0
+  },
+  {
+    "batch": 6,
+    "shuffle": 8,
+    "executor": "2g",
+    "driver": "2g",
+    "median_seconds": 300.07,
+    "min_seconds": 299.79,
+    "max_seconds": 307.73,
+    "runs": 3,
+    "status": "success",
+    "improvement_pct": -0.25
+  }
+]

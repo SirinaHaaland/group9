@@ -49,7 +49,7 @@ jobs:
       PYTHONUNBUFFERED: "1"
       DAT535_OUTPUT_DIR: /home/ubuntu/spark-lab-data/project/prod
       DAT535_RAW_DIR: /home/ubuntu/spark-lab-data/project/raw
-      DAT535_YEARS: "2023,2024,2025"
+      DAT535_YEARS: "2023,2024,2025,2026"
       DAT535_FULL_REFRESH: ${{ github.event.inputs.full_refresh == 'true' && '1' || '' }}
       DAT535_SPARK_MASTER: spark://10.0.9.235:7077
       DAT535_EXECUTOR_MEMORY: "2g"
@@ -64,7 +64,9 @@ jobs:
         if: ${{ github.event_name == 'push' || inputs.run_tests }}
         run: |
           source ~/spark-env/bin/activate
-          pip install --quiet pytest
+          pip install --quiet pytest ruff
+          ruff format --check .
+          ruff check .
           DAT535_SPARK_MASTER=local[2] python -m pytest -q
 
       - name: Run Production Pipeline
@@ -119,6 +121,8 @@ jobs:
             ${{ env.DAT535_OUTPUT_DIR }}/silver/quality_history.jsonl
             ${{ env.DAT535_OUTPUT_DIR }}/gold/_READY.json
             ${{ env.DAT535_OUTPUT_DIR }}/gold/runs/*/manifest.json
+            ${{ env.DAT535_OUTPUT_DIR }}/silver/reports/
+            ${{ env.DAT535_OUTPUT_DIR }}/gold/reports/
             ${{ steps.profiling.outcome == 'success' && format('{0}/logs/performance/threshold_profile.json', env.DAT535_OUTPUT_DIR) || '' }}
             ${{ steps.benchmarks.outcome == 'success' && format('{0}/logs/performance/query_summary.json', env.DAT535_OUTPUT_DIR) || '' }}
             ${{ steps.notebook.outcome == 'success' && format('{0}/notebooks/results.ipynb', env.DAT535_OUTPUT_DIR) || '' }}
