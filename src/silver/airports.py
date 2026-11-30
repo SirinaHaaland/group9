@@ -19,7 +19,7 @@ US_TERRITORIES = [
     "American Samoa",
 ]
 EARTH_RADIUS_MILES = 3958.8
-DISTANCE_TOLERANCE_MILES = 15  # Observed maximum difference: 12 miles.
+DISTANCE_TOLERANCE_MILES = 15
 
 
 def add_distance_check(flights):

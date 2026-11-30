@@ -10,9 +10,9 @@ from common import config
 from common.publish import current_run, read_json, write_json
 from silver import quality
 
-LIMIT_MARGIN = 5  # Allow 5 x the worst month seen.
-LIMIT_FLOOR_PCT = 0.01  # But never less than 0.01 % (about 60 flights a month).
-VOLUME_MARGIN = 0.75  # A month may be 25 % smaller than the smallest month seen.
+LIMIT_MARGIN = 5  # Five times the worst observed monthly value.
+LIMIT_FLOOR_PCT = 0.01  # Minimum percentage margin.
+VOLUME_MARGIN = 0.75  # 75% of the smallest observed monthly volume ratio.
 
 DATA_DIR = config.data_dir()
 
