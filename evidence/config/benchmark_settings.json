@@ -1,0 +1,37 @@
+{
+  "source": "/home/ubuntu/spark-lab-data/project/dev",
+  "output": "/home/ubuntu/spark-lab-data/project/benchmark_2025",
+  "master": "spark://10.0.9.235:7077",
+  "mode": "sequential",
+  "repeat": 2,
+  "defaults": {
+    "batch": 6,
+    "shuffle": 16,
+    "executor": "2g",
+    "driver": "2g"
+  },
+  "options": {
+    "batch": [
+      1,
+      3,
+      6,
+      12
+    ],
+    "shuffle": [
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "executor": [
+      "1g",
+      "2g",
+      "3g"
+    ],
+    "driver": [
+      "2g"
+    ]
+  },
+  "created_utc": "2026-11-28T22:57:35.013826+00:00"
+}

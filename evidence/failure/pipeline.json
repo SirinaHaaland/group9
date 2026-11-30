@@ -1,0 +1,52 @@
+{
+  "finished_utc": "20261128T193223_627923Z",
+  "total_time": 1371.0774018764496,
+  "code_version": "490efff5695233bf54d32ea2c5daf8c55fc3d49e",
+  "github": {
+    "run_id": "46179655574",
+    "run_attempt": "1",
+    "workflow": "Pipeline",
+    "branch": "main",
+    "event": "workflow_dispatch"
+  },
+  "settings": {
+    "data_dir": "/home/ubuntu/spark-lab-data/project/prod",
+    "raw_dir": "/home/ubuntu/spark-lab-data/project/raw",
+    "years": [
+      2025,
+      2026
+    ],
+    "partial_years": [
+      2026
+    ],
+    "full_refresh": false,
+    "verify_checksums": false,
+    "keep_runs": 3,
+    "batch_months": 6,
+    "spark.master": "spark://10.0.9.235:7077",
+    "spark.driver.memory": "2g",
+    "spark.executor.memory": "2g",
+    "spark.sql.shuffle.partitions": "16"
+  },
+  "stages": {
+    "bronze": {
+      "status": "success",
+      "elapsed_time": 1146.6751527786255
+    },
+    "silver": {
+      "status": "failed",
+      "error": "Silver quality gate failed: ['unmatched_airport_pct=0.0308 > 0', 'missing_utc=4037.0000 > 0', 'time_check_coverage_pct=99.9691 < 99.99', '2026-07: unmatched_airport_pct=0.0098 > 0', '2026-07: missing_utc=31.0000 > 0', '2026-08: unmatched_airport_pct=0.6890 > 0', '2026-08: missing_utc=2095.0000 > 0', '2026-08: time_check_coverage_pct=99.3110 < 99.99', '2026-09: unmatched_airport_pct=0.6700 > 0', '2026-09: missing_utc=1911.0000 > 0', '2026-09: time_check_coverage_pct=99.3300 < 99.99'] (run 166fa054-629d-4581-8912-5d0728d35492 not published)",
+      "elapsed_time": 224.39956951141357
+    },
+    "gold": {
+      "status": "skipped"
+    }
+  },
+  "alerts": [
+    {
+      "level": "error",
+      "stage": "silver",
+      "message": "Silver quality gate failed: ['unmatched_airport_pct=0.0308 > 0', 'missing_utc=4037.0000 > 0', 'time_check_coverage_pct=99.9691 < 99.99', '2026-07: unmatched_airport_pct=0.0098 > 0', '2026-07: missing_utc=31.0000 > 0', '2026-08: unmatched_airport_pct=0.6890 > 0', '2026-08: missing_utc=2095.0000 > 0', '2026-08: time_check_coverage_pct=99.3110 < 99.99', '2026-09: unmatched_airport_pct=0.6700 > 0', '2026-09: missing_utc=1911.0000 > 0', '2026-09: time_check_coverage_pct=99.3300 < 99.99'] (run 166fa054-629d-4581-8912-5d0728d35492 not published)"
+    }
+  ]
+}
